@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import {
   type LimitPace,
   paceOf,
@@ -38,10 +39,10 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const PACE: Record<LimitPace, { readonly label: string; readonly icon: typeof GaugeIcon }> = {
   ahead: {
@@ -66,20 +67,18 @@ export function PaceIcon({ pace }: { readonly pace: LimitPace }) {
   const Icon = PACE[pace].icon;
   const m = useMessages();
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            role="img"
-            aria-label={m(PACE[pace].label)}
-            className="inline-flex text-muted-foreground"
-          />
-        }
-      >
-        <Icon className="size-3.5" aria-hidden />
-      </TooltipTrigger>
-      <TooltipPopup side="top">{m(PACE[pace].label)}</TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={m(PACE[pace].label)}
+          className="inline-flex text-muted-foreground"
+        />
+      }
+      label={m(PACE[pace].label)}
+    >
+      <Icon className="size-3.5" aria-hidden />
+    </SharedTooltipTrigger>
   );
 }
 
@@ -146,74 +145,65 @@ function WindowBar({
   const summary =
     timeElapsed === null
       ? resetsIn
-        ? gt("{label}: {used}% used, {resetsIn}", { label, used, resetsIn })
-        : gt("{label}: {used}% used", { label, used })
+        ? gt`${{ label }}: ${{ used }}% used, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ used }}% used`
       : resetsIn
-        ? gt("{label}: {used}% used, {timeElapsed}% of the window elapsed, {resetsIn}", {
-            label,
-            used,
-            timeElapsed,
-            resetsIn,
-          })
-        : gt("{label}: {used}% used, {timeElapsed}% of the window elapsed", {
-            label,
-            used,
-            timeElapsed,
-          });
+        ? gt`${{ label }}: ${{ used }}% used, ${{ timeElapsed }}% of the window elapsed, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ used }}% used, ${{ timeElapsed }}% of the window elapsed`;
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
+    <SharedTooltipTrigger
+      render={
+        <div
+          ref={barRef}
+          role="img"
+          aria-label={summary}
+          tabIndex={0}
+          className="relative h-6 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      }
+      label={
+        <>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-foreground">
+              {timeElapsed !== null
+                ? gt`${{ used }}% used · ${{ timeElapsed }}% of the window elapsed`
+                : gt`${{ used }}% used`}
+            </span>
+            {timeLeft !== null ? (
+              <span className="text-muted-foreground">
+                <T>The line is where even spending would be.</T>
+              </span>
+            ) : null}
+            {resetsAt ? (
+              <span className="text-muted-foreground">
+                {resetsIn
+                  ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
+                  : gt`Resets ${{ resetsAt }}`}
+              </span>
+            ) : null}
+          </div>
+        </>
+      }
+    >
+      {/* Clip both layers so the gap exposes even a translucent composer surface. */}
+      <div className="absolute inset-0" style={paceMark?.gap}>
+        <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
+        {used > 0 ? (
           <div
-            ref={barRef}
-            role="img"
-            aria-label={summary}
-            tabIndex={0}
-            className="relative h-6 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          />
-        }
-      >
-        {/* Clip both layers so the gap exposes even a translucent composer surface. */}
-        <div className="absolute inset-0" style={paceMark?.gap}>
-          <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
-          {used > 0 ? (
-            <div
-              className="absolute inset-y-1.5 left-0 rounded-full"
-              style={{ width: `${used}%`, backgroundColor: color }}
-            />
-          ) : null}
-        </div>
-        {paceMark ? (
-          <span
-            aria-hidden
-            className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-            style={paceMark.tick}
+            className="absolute inset-y-1.5 left-0 rounded-full"
+            style={{ width: `${used}%`, backgroundColor: color }}
           />
         ) : null}
-      </TooltipTrigger>
-      <TooltipPopup side="top">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-foreground">
-            {timeElapsed !== null
-              ? gt("{used}% used · {timeElapsed}% of the window elapsed", { used, timeElapsed })
-              : gt("{used}% used", { used })}
-          </span>
-          {timeLeft !== null ? (
-            <span className="text-muted-foreground">
-              <T>The line is where even spending would be.</T>
-            </span>
-          ) : null}
-          {resetsAt ? (
-            <span className="text-muted-foreground">
-              {resetsIn
-                ? gt("Resets {resetsAt} · {resetsIn}", { resetsAt, resetsIn })
-                : gt("Resets {resetsAt}", { resetsAt })}
-            </span>
-          ) : null}
-        </div>
-      </TooltipPopup>
-    </Tooltip>
+      </div>
+      {paceMark ? (
+        <span
+          aria-hidden
+          className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+          style={paceMark.tick}
+        />
+      ) : null}
+    </SharedTooltipTrigger>
   );
 }
 
@@ -249,7 +239,7 @@ export function LimitWindows({
             <span className="flex min-w-0 items-center gap-2 text-xs">
               <span className="truncate text-muted-foreground">{window.label}</span>
               <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-                {gt("{used}% used", { used: 100 - remainingPercent(window) })}
+                {gt`${{ used: 100 - remainingPercent(window) }}% used`}
               </span>
             </span>
             <WindowBar color={color} window={window} now={now} />
@@ -292,11 +282,7 @@ export function useResetCredit(environmentId: EnvironmentId) {
       setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
       return;
     }
-    setStatus(
-      "error" in result.cause && result.cause.error instanceof Error
-        ? result.cause.error.message
-        : m(msg("Could not use the reset credit.")),
-    );
+    setStatus(resetCreditFailureText(result, m));
   };
 
   const confirm = (next: ResetCreditChoice) => {
@@ -373,7 +359,7 @@ export function ResetCredits({
               disabled={busy || !canManageProviders}
               onClick={() => confirm(choice)}
             >
-              {busy ? gt("Using…") : choice.actionLabel}
+              {busy ? gt`Using…` : choice.actionLabel}
             </Button>
           ) : null}
         </div>

@@ -62,8 +62,9 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
 }
 
 let desktopRelayTelemetry: boolean | null = null;
+// fork: the server's answer is ignored, since browser and mobile-web clients never export spans.
+export function setServerRelayTelemetry(_allowed: boolean | null): void {}
 
-/** Whether relay spans may be exported now; the desktop host may not know yet at startup. */
 export function relayTelemetryEnabled(): boolean | null {
   // fork: browser and mobile-web clients never export relay spans.
   if (typeof window === "undefined" || !window.desktopBridge) return false;
