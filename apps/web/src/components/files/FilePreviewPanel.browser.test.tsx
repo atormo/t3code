@@ -1033,6 +1033,10 @@ describe("workspace browser preview refresh", () => {
       screen.container.querySelector('iframe:not([aria-hidden="true"])')?.getAttribute("src");
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v1Url)).toBe(true));
 
+    // Fork: an open file starts with the tree folded, and Refresh lives in the tree.
+    if (screen.container.querySelector('[aria-label="Show file explorer"]')) {
+      await userEvent.click(screen.getByRole("button", { name: "Show file explorer" }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
 
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v2Url)).toBe(true));
@@ -1098,6 +1102,10 @@ describe("workspace large file preview refresh", () => {
     await expect.element(screen.getByText("Initial large body.")).toBeVisible();
 
     waitingForRefresh = true;
+    // Fork: an open file starts with the tree folded, and Refresh lives in the tree.
+    if (screen.container.querySelector('[aria-label="Show file explorer"]')) {
+      await userEvent.click(screen.getByRole("button", { name: "Show file explorer" }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
     waitingForRefresh = false;
     await screen.rerender(filePreview("large.md", workspaceMutationId));
@@ -1160,6 +1168,10 @@ describe("workspace image preview refresh", () => {
     await vi.waitFor(() => expect(seenRevisions).not.toHaveLength(0));
     const loaded = seenRevisions.at(-1);
 
+    // Fork: an open file starts with the tree folded, and Refresh lives in the tree.
+    if (screen.container.querySelector('[aria-label="Show file explorer"]')) {
+      await userEvent.click(screen.getByRole("button", { name: "Show file explorer" }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
 
     await vi.waitFor(() => {
@@ -1568,6 +1580,10 @@ describe("rendered Markdown image refresh", () => {
     await vi.waitFor(() => expect(seenRevisions).not.toHaveLength(0));
     const loaded = seenRevisions.at(-1);
 
+    // Fork: an open file starts with the tree folded, and Refresh lives in the tree.
+    if (screen.container.querySelector('[aria-label="Show file explorer"]')) {
+      await userEvent.click(screen.getByRole("button", { name: "Show file explorer" }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
 
     await vi.waitFor(() => {
@@ -1610,6 +1626,10 @@ describe("large rendered Markdown image refresh", () => {
     await vi.waitFor(() => expect(imageRevisions).not.toHaveLength(0));
     const loaded = imageRevisions.at(-1);
 
+    // Fork: an open file starts with the tree folded, and Refresh lives in the tree.
+    if (screen.container.querySelector('[aria-label="Show file explorer"]')) {
+      await userEvent.click(screen.getByRole("button", { name: "Show file explorer" }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
     await expect.element(screen.getByText("Past the first megabyte")).toBeVisible();
 

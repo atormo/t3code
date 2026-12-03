@@ -1447,17 +1447,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
-              { id: "rename", label: gt("Rename folder") },
-              { id: "new-group", label: gt("New folder…") },
-              { id: "move-up", label: gt("Move up"), disabled: index <= 0, separatorBefore: true },
+              { id: "rename", label: gt`Rename folder` },
+              { id: "new-group", label: gt`New folder…` },
+              { id: "move-up", label: gt`Move up`, disabled: index <= 0, separatorBefore: true },
               {
                 id: "move-down",
-                label: gt("Move down"),
+                label: gt`Move down`,
                 disabled: index >= sidebarProjectGroups.length - 1,
               },
               {
                 id: "delete",
-                label: gt("Delete folder"),
+                label: gt`Delete folder`,
                 destructive: true,
                 separatorBefore: true,
               },

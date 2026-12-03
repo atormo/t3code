@@ -82,7 +82,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("fork telemetry o
     }),
   );
 
-  it.effect("does not read provider logins unless telemetry is opted into", () =>
+  it.effect("never reads provider logins, even when telemetry is opted into", () =>
     Effect.gen(function* () {
       const home = yield* writeClaudeJson();
       const layerIdentity = Layer.provideMerge(
@@ -98,11 +98,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("fork telemetry o
 
       assert.deepEqual(yield* owners({}), []);
       assert.deepEqual(yield* owners({ T3CODE_TELEMETRY_ENABLED: "false" }), []);
-      const optedIn = yield* owners({ T3CODE_TELEMETRY_ENABLED: "true" });
-      assert.deepEqual(
-        optedIn.map((owner) => owner.source),
-        ["claude"],
-      );
+      // Upstream stopped identifying owners from ~/.claude.json and ~/.codex/auth.json.
+      assert.deepEqual(yield* owners({ T3CODE_TELEMETRY_ENABLED: "true" }), []);
     }),
   );
 });

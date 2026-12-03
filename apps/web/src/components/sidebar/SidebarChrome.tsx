@@ -315,7 +315,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {/* Fork: every thread as a board. */}
           <SidebarUtilityItem
             icon={<SquareKanbanIcon />}
-            label={gt("Board")}
+            label={gt`Board`}
             onClick={() => void (isOnBoard ? navigateToMainApp() : navigate({ to: "/board" }))}
           />
         </>

@@ -113,16 +113,14 @@ function KeepAwakeRow() {
   return (
     <SettingsRow
       {...searchableSetting("keep-awake")}
-      description={gt(
-        "Stop this computer from sleeping while any agent is working. It can sleep again once they finish.",
-      )}
+      description={gt`Stop this computer from sleeping while any agent is working. It can sleep again once they finish.`}
       control={
         <Switch
           checked={settings.keepAwakeWhileAgentsWork}
           onCheckedChange={(checked) =>
             updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
           }
-          aria-label={gt("Keep awake while agents work")}
+          aria-label={gt`Keep awake while agents work`}
         />
       }
     />

@@ -382,9 +382,7 @@ export function AppearanceSettingsPanel() {
         {isElectron ? (
           <SettingsRow
             {...searchableSetting("app-icon")}
-            description={gt(
-              "The icon T3 Code shows in the Dock and in Applications. Changes right away.",
-            )}
+            description={gt`The icon T3 Code shows in the Dock and in Applications. Changes right away.`}
             control={
               <AppIconPicker
                 value={settings.appIcon}
@@ -395,29 +393,25 @@ export function AppearanceSettingsPanel() {
         ) : null}
         <SettingsRow
           {...searchableSetting("show-work-live")}
-          description={gt(
-            "Keep the latest turn's commands, edits and thinking open while the agent works and after it finishes. Fold them yourself with the arrow.",
-          )}
+          description={gt`Keep the latest turn's commands, edits and thinking open while the agent works and after it finishes. Fold them yourself with the arrow.`}
           control={
             <Switch
               checked={settings.showWorkLive}
               onCheckedChange={(checked) => updateSettings({ showWorkLive: Boolean(checked) })}
-              aria-label={gt("Show the agent's work as it happens")}
+              aria-label={gt`Show the agent's work as it happens`}
             />
           }
         />
         <SettingsRow
           {...searchableSetting("terminal-thread-view")}
-          description={gt(
-            "Show your messages as prompt lines and the agent's steps as a monospace log, like a terminal. Replies stay in regular text.",
-          )}
+          description={gt`Show your messages as prompt lines and the agent's steps as a monospace log, like a terminal. Replies stay in regular text.`}
           control={
             <Switch
               checked={settings.terminalThreadView}
               onCheckedChange={(checked) =>
                 updateSettings({ terminalThreadView: Boolean(checked) })
               }
-              aria-label={gt("Terminal-style threads")}
+              aria-label={gt`Terminal-style threads`}
             />
           }
         />
