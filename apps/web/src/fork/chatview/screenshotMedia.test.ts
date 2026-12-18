@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { loneImageFrameSize } from "../../components/chat/TimelineUserMessageRow.logic";
 import {
-  LONE_SCREENSHOT_CLASS_NAME,
+  SCREENSHOT_MAX_HEIGHT_PX,
   TILED_SCREENSHOT_CLASS_NAME,
   composerThumbnailSize,
   screenshotColumns,
@@ -10,11 +11,17 @@ import {
 
 describe("screenshotMedia", () => {
   it("never crops a screenshot", () => {
-    for (const className of [LONE_SCREENSHOT_CLASS_NAME, TILED_SCREENSHOT_CLASS_NAME]) {
-      expect(className).toContain("object-contain");
-      expect(className).not.toContain("object-cover");
-      expect(className).toContain("h-auto");
-    }
+    expect(TILED_SCREENSHOT_CLASS_NAME).toContain("object-contain");
+    expect(TILED_SCREENSHOT_CLASS_NAME).not.toContain("object-cover");
+    expect(TILED_SCREENSHOT_CLASS_NAME).toContain("h-auto");
+    expect(TILED_SCREENSHOT_CLASS_NAME).toContain(`max-h-[${SCREENSHOT_MAX_HEIGHT_PX}px]`);
+  });
+
+  it("lets a lone screenshot grow to the fork's height, keeping its shape", () => {
+    expect(loneImageFrameSize({ width: 2000, height: 1000 })).toEqual({
+      width: 2 * SCREENSHOT_MAX_HEIGHT_PX,
+      height: SCREENSHOT_MAX_HEIGHT_PX,
+    });
   });
 
   it("puts several screenshots side by side", () => {

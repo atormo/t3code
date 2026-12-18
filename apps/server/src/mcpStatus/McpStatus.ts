@@ -69,7 +69,7 @@ const make = Effect.gen(function* () {
 
   const act = Effect.fn("McpStatus.act")(function* (input: McpServerActionInput) {
     const runtime = yield* liveRuntime(input.threadId);
-    const mcp: ProviderAdapter.ProviderAdapterV2McpServers | undefined = runtime?.mcpServers;
+    const mcp: ProviderAdapter.ProviderAdapterMcpServers | undefined = runtime?.mcpServers;
     if (mcp === undefined) {
       return yield* new McpStatusError({ reason: "Start a turn in this thread first." });
     }

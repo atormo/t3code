@@ -99,9 +99,10 @@ const make = Effect.gen(function* () {
   const inspect = Effect.fn("SkillsAdmin.inspect")(function* (skillPath: string) {
     const file = skillFileOf(skillPath);
     if (file === null) return yield* new SkillRemoveError({ reason: "That is not a skill." });
-    const text = yield* fileSystem
-      .readFileString(file)
-      .pipe(Effect.mapError(() => new SkillRemoveError({ reason: "Could not read SKILL.md." })));
+    const text = yield* fileSystem.readFileString(file).pipe(
+      Effect.tapError(Effect.logWarning),
+      Effect.mapError(() => new SkillRemoveError({ reason: "Could not read SKILL.md." })),
+    );
     const directory = path.dirname(file);
     const githubUrl = yield* Effect.all([
       git(directory, ["rev-parse", "--show-toplevel"]),
@@ -133,13 +134,12 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => false)))
       ? path.join(trash, `${name} ${yield* Clock.currentTimeMillis}`)
       : path.join(trash, name);
-    yield* fileSystem
-      .rename(directory, target)
-      .pipe(
-        Effect.mapError(
-          () => new SkillRemoveError({ reason: `Could not move ${name} to the Trash.` }),
-        ),
-      );
+    yield* fileSystem.rename(directory, target).pipe(
+      Effect.tapError(Effect.logWarning),
+      Effect.mapError(
+        () => new SkillRemoveError({ reason: `Could not move ${name} to the Trash.` }),
+      ),
+    );
   });
 
   return SkillsAdmin.of({ remove, inspect, authors });

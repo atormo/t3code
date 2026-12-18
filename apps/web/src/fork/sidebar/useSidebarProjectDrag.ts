@@ -72,16 +72,10 @@ export function useSidebarProjectDrag(input: {
     const store = useUiStateStore.getState();
     moveProjectToGroup(draggedKey, groupOf(targetKey));
     // Freeze what is on screen as the manual order, then move the project within it.
-    const membersOf = (projectKey: string) =>
-      folders
-        .find((folder) => folder.group.projectKey === projectKey)
-        ?.group.memberProjects.map((member) => member.physicalProjectKey) ?? [];
     store.reorderProjects(
-      folders.flatMap((folder) =>
-        folder.group.memberProjects.map((member) => member.physicalProjectKey),
-      ),
-      membersOf(draggedKey),
-      membersOf(targetKey),
+      folders.map((folder) => folder.group),
+      folderIndex(draggedKey),
+      folderIndex(targetKey),
     );
     if (sortOrder !== "manual") void updateClientSettings({ sidebarProjectSortOrder: "manual" });
   };

@@ -5,15 +5,9 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-echo "==> Typecheck"
-vp run \
-  --filter @t3tools/contracts \
-  --filter @t3tools/client-runtime \
-  --filter @t3tools/provider-core \
-  --filter t3 \
-  --filter @t3tools/web \
-  --filter @t3tools/desktop \
-  typecheck
+echo "==> Format, lint and typecheck"
+# t3code has no per-package typecheck task; this checks the whole workspace in one pass.
+vp run check
 
 echo "==> Browser for the browser tests"
 # Upstream bumps Playwright now and then; fetch the browser that version needs (no-op when present).

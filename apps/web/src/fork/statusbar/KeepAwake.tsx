@@ -5,12 +5,12 @@ import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
-import { useThreadShells } from "../../state/entities";
+import { useVisibleThreadShells } from "../../state/entities";
 
 /** Holds off sleep while any agent works, and shows whether it is doing so right now. */
 export function KeepAwakeItem() {
   const enabled = useClientSettings((settings) => settings.keepAwakeWhileAgentsWork);
-  const workingCount = useThreadShells().filter(isThreadWorking).length;
+  const workingCount = useVisibleThreadShells().filter(isThreadWorking).length;
   const holding = enabled && workingCount > 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the working state into the Electron power-save blocker

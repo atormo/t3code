@@ -2,9 +2,8 @@
 // A lone one fills the message lane; several sit side by side.
 
 /** Tallest a screenshot gets in the timeline; clicking opens the full viewer. */
+export const SCREENSHOT_MAX_HEIGHT_PX = 340;
 const MAX_HEIGHT = "max-h-[340px]";
-
-export const LONE_SCREENSHOT_CLASS_NAME = `block h-auto ${MAX_HEIGHT} w-auto min-w-24 max-w-full object-contain`;
 
 export const TILED_SCREENSHOT_CLASS_NAME = `block h-auto ${MAX_HEIGHT} w-full object-contain`;
 

@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useThreadRouteTarget } from "../../hooks/useThreadRouteTarget";
 import { cn } from "../../lib/utils";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { ACTIVITY_LABEL, type ActivityStatus, summarizeActivity } from "./activity.logic";
@@ -36,7 +36,7 @@ function Dot({ status }: { status: ActivityStatus }) {
  */
 export function ActivityItem() {
   const navigate = useNavigate();
-  const shells = useThreadShells();
+  const shells = useVisibleThreadShells();
   const projects = useProjects();
   const localVisited = useUiStateStore((store) => store.threadLastVisitedAtById);
   const routeTarget = useThreadRouteTarget();

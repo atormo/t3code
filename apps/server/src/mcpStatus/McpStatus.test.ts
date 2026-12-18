@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- Fork: tiny doubles for the orchestrator and session manager; move to Story when this test grows. */
 import {
   ProviderSessionId,
   ProviderThreadId,
@@ -28,7 +29,7 @@ function makeLayer(input: {
   readonly session: "none" | "unsupported" | "live";
   readonly removed?: Array<{ name: string; scope: string }>;
 }) {
-  const mcpServers: ProviderAdapter.ProviderAdapterV2McpServers = {
+  const mcpServers: ProviderAdapter.ProviderAdapterMcpServers = {
     status: Effect.succeed(servers),
     reconnect: () => Effect.void,
     setEnabled: () => Effect.void,
@@ -54,7 +55,7 @@ function makeLayer(input: {
                 : Option.some({
                     driver: "claudeAgent",
                     ...(input.session === "live" ? { mcpServers } : {}),
-                  } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime),
+                  } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime),
             ),
         }),
       ),

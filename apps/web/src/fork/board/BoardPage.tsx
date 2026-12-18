@@ -14,7 +14,7 @@ import { Badge } from "../../components/ui/badge";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { cn } from "../../lib/utils";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { buildPhysicalToLogicalProjectKeyMap } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
@@ -54,7 +54,7 @@ function timeAgo(iso: string, now: number): string {
 /** Every thread in every project as a board: idle, working, to review and done. */
 export function BoardPage() {
   const navigate = useNavigate();
-  const shells = useThreadShells();
+  const shells = useVisibleThreadShells();
   const projects = useProjects();
   const localVisited = useUiStateStore((store) => store.threadLastVisitedAtById);
   const { settleThread, unsettleThread } = useThreadActions();

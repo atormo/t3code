@@ -1,14 +1,29 @@
 import { type ChatFileAttachment, type ChatImageAttachment } from "../../types";
 import type { ComposerContextRecord, KnownComposerContextRecord } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 import { asKnownContextRecord } from "~/lib/composerContextRecords";
+import { SCREENSHOT_MAX_HEIGHT_PX } from "~/fork/chatview/screenshotMedia";
 
 export function userMessageFileLabel(
   file: Pick<ChatFileAttachment, "name" | "source">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return file.source?._tag === "pasted-text" ? resolve(msg("Pasted text")) : file.name;
+}
+
+const LONE_IMAGE_MAX_HEIGHT_PX = SCREENSHOT_MAX_HEIGHT_PX;
+/** Keeps a sliver of an image tappable; past it the whole image still shows, letterboxed. */
+export const LONE_IMAGE_MIN_SIDE_PX = 24;
+
+/** A lone image's frame in a wide column: its own shape, at most 340px tall and never upscaled. */
+export function loneImageFrameSize(natural: { width: number; height: number }) {
+  const height = Math.min(natural.height, LONE_IMAGE_MAX_HEIGHT_PX);
+  const width = Math.max(
+    (height * natural.width) / natural.height,
+    Math.min(LONE_IMAGE_MIN_SIDE_PX, natural.width),
+  );
+  return { width, height };
 }
 
 /** An annotation owns only the screenshot its record names; messages from before structured context matched by file name. */
