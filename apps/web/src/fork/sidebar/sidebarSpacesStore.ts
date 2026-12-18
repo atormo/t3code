@@ -27,6 +27,12 @@ export const useSidebarSpacesStore = create<SidebarSpacesState>()(
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
       partialize: (state) => ({ spaces: state.spaces, activeSpaceId: state.activeSpaceId }),
+      // The space tabs are hidden, so the sidebar always shows every project.
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<SidebarSpacesState>),
+        activeSpaceId: null,
+      }),
     },
   ),
 );

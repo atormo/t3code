@@ -10,10 +10,13 @@ interface SidebarSessionState {
   /** When the first project went in; cleared when the session ends. */
   startedAt: string | null;
   collapsed: boolean;
+  /** The project list below the session is folded away. */
+  projectsCollapsed: boolean;
   add: (projectKey: string, beforeKey?: string | null) => void;
   remove: (projectKey: string) => void;
   end: () => void;
   setCollapsed: (collapsed: boolean) => void;
+  setProjectsCollapsed: (projectsCollapsed: boolean) => void;
 }
 
 /** The work session at the top of the boring sidebar. */
@@ -23,6 +26,7 @@ export const useSidebarSessionStore = create<SidebarSessionState>()(
       projectKeys: [],
       startedAt: null,
       collapsed: false,
+      projectsCollapsed: false,
       add: (projectKey, beforeKey = null) =>
         set((state) => ({
           projectKeys: placeInSession(state.projectKeys, projectKey, beforeKey),
@@ -36,6 +40,7 @@ export const useSidebarSessionStore = create<SidebarSessionState>()(
         }),
       end: () => set({ projectKeys: [], startedAt: null }),
       setCollapsed: (collapsed) => set({ collapsed }),
+      setProjectsCollapsed: (projectsCollapsed) => set({ projectsCollapsed }),
     }),
     {
       name: "t3code:fork-sidebar-session:v1",
@@ -46,6 +51,7 @@ export const useSidebarSessionStore = create<SidebarSessionState>()(
         projectKeys: state.projectKeys,
         startedAt: state.startedAt,
         collapsed: state.collapsed,
+        projectsCollapsed: state.projectsCollapsed,
       }),
     },
   ),

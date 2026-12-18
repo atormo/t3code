@@ -312,7 +312,6 @@ import {
   spaceDraftProjectKeys,
   visibleSidebarGroups,
 } from "../fork/sidebar/projectOrganization";
-import { SidebarSpaceTabs } from "../fork/sidebar/SidebarSpaceTabs";
 import {
   fileScratchProjectInActiveSpace,
   moveProjectToGroup,
@@ -321,7 +320,7 @@ import { useSidebarSpacesStore } from "../fork/sidebar/sidebarSpacesStore";
 import { useSidebarProjectDrag } from "../fork/sidebar/useSidebarProjectDrag";
 import { splitSessionFolders } from "../fork/sidebar/session.logic";
 import { useSidebarSessionStore } from "../fork/sidebar/sessionStore";
-import { SidebarSessionDivider, SidebarSessionHeader } from "../fork/sidebar/SidebarSessionHeader";
+import { SidebarProjectsHeader, SidebarSessionHeader } from "../fork/sidebar/SidebarSessionHeader";
 import {
   SidebarProjectGroupNameDialog,
   type SidebarProjectGroupNameRequest,
@@ -1161,6 +1160,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sidebarSpaces = useSidebarSpacesStore((store) => store.spaces);
   const sessionProjectKeys = useSidebarSessionStore((store) => store.projectKeys);
   const sessionCollapsed = useSidebarSessionStore((store) => store.collapsed);
+  const projectsCollapsed = useSidebarSessionStore((store) => store.projectsCollapsed);
   const sidebarProjectGroups = visibleSidebarGroups(
     useUiStateStore((store) => store.sidebarProjectGroups),
     activeSpaceId,
@@ -4143,12 +4143,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
-          {!isSearchingThreads && spaceFolders !== null ? (
-            <SidebarSpaceTabs
-              visibleProjectKeys={spaceFolders.map((folder) => folder.group.projectKey)}
-              tabDragProps={projectDrag.tabDragProps}
-            />
-          ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
@@ -4558,12 +4552,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             dropProps={projectDrag.sessionDropProps()}
                           />,
                         );
-                        if (sessionFolders.length > 0) {
-                          if (!sessionCollapsed) {
-                            for (const folder of sessionFolders) pushProjectFolder(folder, true);
-                          }
-                          items.push(<SidebarSessionDivider key="fork-session-divider" />);
+                        if (sessionFolders.length > 0 && !sessionCollapsed) {
+                          for (const folder of sessionFolders) pushProjectFolder(folder, true);
                         }
+                        // Fork: one header folds the whole project list away.
+                        items.push(
+                          <SidebarProjectsHeader
+                            key="fork-projects"
+                            projectCount={listedFolders.length}
+                            threads={listedFolders.flatMap((folder) => [
+                              ...folder.threads,
+                              ...folder.hiddenThreads,
+                            ])}
+                            afterSession={sessionFolders.length > 0}
+                          />,
+                        );
+                        if (projectsCollapsed) continue;
                         // Fork: user folders (and Parked) group the project folders of this space.
                         const sections = sectionProjectFoldersByUserGroup(
                           listedFolders,
