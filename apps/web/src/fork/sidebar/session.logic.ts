@@ -37,12 +37,3 @@ export function splitSessionFolders<
     rest: spaceFolders.filter((folder) => !inSession.has(folder.group.projectKey)),
   };
 }
-
-/** "25m", "1h 05m": how long the session has been running. */
-export function formatSessionLength(startedAt: string | null, now: number): string | null {
-  if (startedAt === null) return null;
-  const minutes = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 60_000));
-  if (Number.isNaN(minutes)) return null;
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}

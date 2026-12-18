@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { formatSessionLength, placeInSession, splitSessionFolders } from "./session.logic";
+import { placeInSession, splitSessionFolders } from "./session.logic";
 
 const folder = (projectKey: string) => ({ group: { projectKey } });
 
@@ -24,12 +24,5 @@ describe("work session", () => {
   it("leaves the list alone when there is no session", () => {
     const space = [folder("a")];
     expect(splitSessionFolders(space, space, [])).toEqual({ session: [], rest: space });
-  });
-
-  it("says how long the session has run", () => {
-    const start = "2026-12-18T10:00:00.000Z";
-    expect(formatSessionLength(null, 0)).toBeNull();
-    expect(formatSessionLength(start, Date.parse("2026-12-18T10:25:30.000Z"))).toBe("25m");
-    expect(formatSessionLength(start, Date.parse("2026-12-18T11:05:00.000Z"))).toBe("1h 05m");
   });
 });

@@ -8,7 +8,6 @@ import {
   resolveThreadLastVisitedAt,
 } from "../../components/Sidebar.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { useUiStateStore } from "../../uiStateStore";
 import {
@@ -16,7 +15,6 @@ import {
   type ActivityStatus,
   summarizeActivity,
 } from "../statusbar/activity.logic";
-import { formatSessionLength } from "./session.logic";
 import { useSidebarSessionStore } from "./sessionStore";
 import type { SidebarRowDragProps } from "./useSidebarProjectDrag";
 
@@ -68,11 +66,9 @@ export const SidebarSessionHeader = memo(function SidebarSessionHeader(props: {
   dropProps: SidebarRowDragProps;
 }) {
   const { projectCount, threads, dragging, dropProps } = props;
-  const startedAt = useSidebarSessionStore((state) => state.startedAt);
   const collapsed = useSidebarSessionStore((state) => state.collapsed);
   const setCollapsed = useSidebarSessionStore((state) => state.setCollapsed);
   const end = useSidebarSessionStore((state) => state.end);
-  const now = useNowMinute();
 
   if (projectCount === 0) {
     return (
@@ -90,9 +86,6 @@ export const SidebarSessionHeader = memo(function SidebarSessionHeader(props: {
       </li>
     );
   }
-
-  // The tick is UTC, truncated to the minute.
-  const length = formatSessionLength(startedAt, Date.parse(`${now}:00Z`));
 
   return (
     <li
@@ -116,11 +109,6 @@ export const SidebarSessionHeader = memo(function SidebarSessionHeader(props: {
           <span className="shrink-0 text-xs font-semibold tracking-wide text-sidebar-foreground uppercase">
             Session
           </span>
-          {length !== null && (
-            <span className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
-              {length}
-            </span>
-          )}
           <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
             <StatusCounts threads={threads} />
           </span>
