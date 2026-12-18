@@ -10,7 +10,6 @@ import {
   moveProjectToSpace,
   moveSpace,
 } from "./sidebarOrganizationActions";
-import { useSidebarSessionStore } from "./sessionStore";
 import { useSidebarSpacesStore } from "./sidebarSpacesStore";
 import "./sidebarDrag.css";
 
@@ -36,7 +35,6 @@ export interface SidebarRowDragProps {
  * Drag and drop for the boring sidebar: drag a project onto another to reorder it (it joins
  * that project's folder), onto a folder header to move it in, drag folder headers to reorder
  * them. Finder folders dropped on the sidebar are upstream's `SidebarFolderDrop`.
- * A project dropped on the work session joins it; dropped anywhere else, it leaves it.
  */
 export function useSidebarProjectDrag(input: {
   readonly folders: readonly { readonly group: SidebarProjectSnapshot }[] | null;
@@ -44,7 +42,6 @@ export function useSidebarProjectDrag(input: {
 }) {
   const dragged = useRef<Dragged | null>(null);
   const [target, setTarget] = useState<{ id: string; mark: DropMark } | null>(null);
-  const [draggingProjectKey, setDraggingProjectKey] = useState<string | null>(null);
   const sortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
   const folders = input.folders ?? [];
   const folderIndex = (projectKey: string) =>
@@ -55,11 +52,6 @@ export function useSidebarProjectDrag(input: {
   const end = () => {
     dragged.current = null;
     setTarget(null);
-    setDraggingProjectKey(null);
-  };
-  const session = () => useSidebarSessionStore.getState();
-  const leaveSession = (projectKey: string) => {
-    if (session().projectKeys.includes(projectKey)) session().remove(projectKey);
   };
   const mark = (event: DragEvent<HTMLElement>, id: string, dropMark: DropMark) => {
     event.preventDefault();
@@ -74,15 +66,11 @@ export function useSidebarProjectDrag(input: {
     dragged.current = item;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData(DRAG_TYPE, item.kind);
-    if (item.kind === "project") setDraggingProjectKey(item.projectKey);
   };
 
   const dropProjectOnProject = (draggedKey: string, targetKey: string) => {
     const store = useUiStateStore.getState();
-    leaveSession(draggedKey);
     moveProjectToGroup(draggedKey, groupOf(targetKey));
-    // A project from the session can come from another space, outside this list.
-    if (folderIndex(draggedKey) < 0) return;
     // Freeze what is on screen as the manual order, then move the project within it.
     store.reorderProjects(
       folders.map((folder) => folder.group),
@@ -92,13 +80,8 @@ export function useSidebarProjectDrag(input: {
     if (sortOrder !== "manual") void updateClientSettings({ sidebarProjectSortOrder: "manual" });
   };
 
-  /** `inSession`: the row is one of the work session's projects. */
-  const projectRowProps = (
-    group: SidebarProjectSnapshot,
-    inSession = false,
-  ): SidebarRowDragProps => {
+  const projectRowProps = (group: SidebarProjectSnapshot): SidebarRowDragProps => {
     const id = `project:${group.projectKey}`;
-    const sessionIndex = (key: string) => session().projectKeys.indexOf(key);
     return {
       draggable: true,
       ...(target?.id === id ? { "data-fork-drop": target.mark } : {}),
@@ -106,11 +89,11 @@ export function useSidebarProjectDrag(input: {
       onDragOver: (event) => {
         const item = dragged.current;
         if (item?.kind !== "project" || item.projectKey === group.projectKey) return;
-        const before = inSession
-          ? sessionIndex(item.projectKey) < 0 ||
-            sessionIndex(item.projectKey) > sessionIndex(group.projectKey)
-          : folderIndex(item.projectKey) > folderIndex(group.projectKey);
-        mark(event, id, before ? "before" : "after");
+        mark(
+          event,
+          id,
+          folderIndex(item.projectKey) < folderIndex(group.projectKey) ? "after" : "before",
+        );
       },
       onDragLeave: leave,
       onDrop: (event) => {
@@ -118,19 +101,7 @@ export function useSidebarProjectDrag(input: {
         if (item?.kind !== "project" || item.projectKey === group.projectKey) return;
         event.preventDefault();
         event.stopPropagation();
-        if (inSession) {
-          // Dropped on a session project: it takes that place, before it or after it.
-          const keys = session().projectKeys;
-          const after =
-            sessionIndex(item.projectKey) >= 0 &&
-            sessionIndex(item.projectKey) < sessionIndex(group.projectKey);
-          const beforeKey = after
-            ? (keys[keys.indexOf(group.projectKey) + 1] ?? null)
-            : group.projectKey;
-          session().add(item.projectKey, beforeKey);
-        } else {
-          dropProjectOnProject(item.projectKey, group.projectKey);
-        }
+        dropProjectOnProject(item.projectKey, group.projectKey);
         end();
       },
       onDragEnd: end,
@@ -156,10 +127,8 @@ export function useSidebarProjectDrag(input: {
         if (!item || item.kind === "space") return;
         event.preventDefault();
         event.stopPropagation();
-        if (item.kind === "project") {
-          leaveSession(item.projectKey);
-          moveProjectToGroup(item.projectKey, group.id);
-        } else if (!isParkedGroup(group)) {
+        if (item.kind === "project") moveProjectToGroup(item.projectKey, group.id);
+        else if (!isParkedGroup(group)) {
           useUiStateStore.getState().placeSidebarProjectGroup(item.groupId, group.id);
         }
         end();
@@ -197,10 +166,8 @@ export function useSidebarProjectDrag(input: {
         if (!item) return;
         event.preventDefault();
         event.stopPropagation();
-        if (item.kind === "project") {
-          leaveSession(item.projectKey);
-          moveProjectToSpace(item.projectKey, spaceId);
-        } else if (item.kind === "group") moveGroupToSpace(item.groupId, spaceId);
+        if (item.kind === "project") moveProjectToSpace(item.projectKey, spaceId);
+        else if (item.kind === "group") moveGroupToSpace(item.groupId, spaceId);
         else moveSpace(item.spaceId, spaceId);
         end();
       },
@@ -208,28 +175,5 @@ export function useSidebarProjectDrag(input: {
     };
   };
 
-  /** The work session's header, or its empty drop zone: a project dropped there joins it. */
-  const sessionDropProps = (): SidebarRowDragProps => {
-    const id = "session";
-    return {
-      draggable: false,
-      ...(target?.id === id ? { "data-fork-drop": target.mark } : {}),
-      onDragStart: () => {},
-      onDragOver: (event) => {
-        if (dragged.current?.kind === "project") mark(event, id, "into");
-      },
-      onDragLeave: leave,
-      onDrop: (event) => {
-        const item = dragged.current;
-        if (item?.kind !== "project") return;
-        event.preventDefault();
-        event.stopPropagation();
-        session().add(item.projectKey);
-        end();
-      },
-      onDragEnd: end,
-    };
-  };
-
-  return { projectRowProps, groupRowProps, tabDragProps, sessionDropProps, draggingProjectKey };
+  return { projectRowProps, groupRowProps, tabDragProps };
 }

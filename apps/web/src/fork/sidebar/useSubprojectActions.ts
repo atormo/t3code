@@ -84,7 +84,7 @@ export function useSubprojectActions() {
       },
     });
     if (created._tag === "Failure") {
-      useSubprojectsStore.getState().unlink([childKey]);
+      useSubprojectsStore.getState().keepApart([childKey]);
       if (isAtomCommandInterrupted(created)) return;
       showError(
         "Could not add the subproject",
@@ -97,7 +97,7 @@ export function useSubprojectActions() {
   const makeSeparate = (folder: SidebarProjectSnapshot) => {
     useSubprojectsStore
       .getState()
-      .unlink(folder.memberProjects.map((member) => member.physicalProjectKey));
+      .keepApart(folder.memberProjects.map((member) => member.physicalProjectKey));
   };
 
   return { createSubproject, makeSeparate };

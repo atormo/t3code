@@ -2,55 +2,65 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { resolveSubprojectParents, subprojectsOf, withoutSubprojects } from "./subprojects.logic";
 
-const folder = (projectKey: string, ...physical: string[]) => ({
+const folder = (
+  projectKey: string,
+  workspaceRoot: string,
+  extra: { isScratch?: boolean } = {},
+) => ({
   group: {
     projectKey,
-    memberProjects: (physical.length > 0 ? physical : [projectKey]).map((physicalProjectKey) => ({
-      physicalProjectKey,
-    })),
+    environmentId: "env",
+    workspaceRoot,
+    ...extra,
+    memberProjects: [{ physicalProjectKey: `env:${workspaceRoot}` }],
   },
 });
 
+const plastick = folder("plastick", "/dev/plastick");
+const method = folder("method", "/dev/plastick/clients/method");
+const volta = folder("volta", "/dev/plastick/clients/volta/");
+const deep = folder("deep", "/dev/plastick/clients/volta/app");
+const lookalike = folder("plastick-database", "/dev/plastick-database");
+const gymtual = folder("gymtual", "/dev/gymtual");
+const all = [gymtual, deep, volta, method, lookalike, plastick];
+
 describe("subprojects", () => {
-  const folders = [
-    folder("repo:plastick", "env:/dev/plastick"),
-    folder("env:/dev/plastick/clients/method"),
-    folder("env:/dev/plastick/clients/volta"),
-    folder("env:/dev/gymtual"),
-  ];
-  const links = {
-    "env:/dev/plastick/clients/method": "env:/dev/plastick",
-    "env:/dev/plastick/clients/volta": "env:/dev/plastick",
-    "env:/gone": "env:/dev/plastick",
-  };
-
-  it("finds each subproject's folder through its physical keys", () => {
-    const parents = resolveSubprojectParents(folders, links);
-    expect([...parents]).toEqual([
-      ["env:/dev/plastick/clients/method", "repo:plastick"],
-      ["env:/dev/plastick/clients/volta", "repo:plastick"],
-    ]);
+  it("hangs a project from the project whose folder holds it", () => {
+    const parents = resolveSubprojectParents(all, {});
+    expect(parents.get("method")).toBe("plastick");
+    expect(parents.get("volta")).toBe("plastick");
+    expect(parents.has("plastick-database")).toBe(false);
+    expect(parents.has("gymtual")).toBe(false);
   });
 
-  it("keeps one level and ignores a link to itself", () => {
-    const parents = resolveSubprojectParents(folders, {
-      "env:/dev/plastick/clients/method": "env:/dev/plastick",
-      "env:/dev/plastick/clients/volta": "env:/dev/plastick/clients/method",
-      "env:/dev/gymtual": "env:/dev/gymtual",
-    });
-    expect([...parents.keys()]).toEqual(["env:/dev/plastick/clients/method"]);
+  it("keeps one level: a deeper folder hangs from the top-level project", () => {
+    expect(resolveSubprojectParents(all, {}).get("deep")).toBe("plastick");
   });
 
-  it("draws subprojects under their parent, except one in the session", () => {
-    const parents = resolveSubprojectParents(folders, links);
-    expect(withoutSubprojects(folders, parents).map((f) => f.group.projectKey)).toEqual([
-      "repo:plastick",
-      "env:/dev/gymtual",
+  it("follows a hand link, and keeps apart what the user separated", () => {
+    const parents = resolveSubprojectParents(all, { "env:/dev/gymtual": "env:/dev/plastick" }, [
+      "env:/dev/plastick/clients/method",
     ]);
-    expect(
-      subprojectsOf("repo:plastick", folders, parents, ["env:/dev/plastick/clients/volta"]).map(
-        (f) => f.group.projectKey,
-      ),
-    ).toEqual(["env:/dev/plastick/clients/method"]);
+    expect(parents.get("gymtual")).toBe("plastick");
+    expect(parents.has("method")).toBe(false);
+  });
+
+  it("never nests scratch projects", () => {
+    const scratch = folder("scratch", "/dev/plastick/tmp", { isScratch: true });
+    expect(resolveSubprojectParents([plastick, scratch], {}).size).toBe(0);
+  });
+
+  it("lists a parent's subprojects and leaves them out of the top level", () => {
+    const parents = resolveSubprojectParents(all, {});
+    expect(subprojectsOf("plastick", all, parents).map((f) => f.group.projectKey)).toEqual([
+      "deep",
+      "volta",
+      "method",
+    ]);
+    expect(withoutSubprojects(all, parents).map((f) => f.group.projectKey)).toEqual([
+      "gymtual",
+      "plastick-database",
+      "plastick",
+    ]);
   });
 });
