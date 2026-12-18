@@ -319,6 +319,9 @@ import {
 } from "../fork/sidebar/sidebarOrganizationActions";
 import { useSidebarSpacesStore } from "../fork/sidebar/sidebarSpacesStore";
 import { useSidebarProjectDrag } from "../fork/sidebar/useSidebarProjectDrag";
+import { splitSessionFolders } from "../fork/sidebar/session.logic";
+import { useSidebarSessionStore } from "../fork/sidebar/sessionStore";
+import { SidebarSessionDivider, SidebarSessionHeader } from "../fork/sidebar/SidebarSessionHeader";
 import {
   SidebarProjectGroupNameDialog,
   type SidebarProjectGroupNameRequest,
@@ -1156,6 +1159,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const setPersistedProjectScopeKeys = useUiStateStore((store) => store.setSidebarProjectScopeKeys);
   const activeSpaceId = useSidebarSpacesStore((store) => store.activeSpaceId);
   const sidebarSpaces = useSidebarSpacesStore((store) => store.spaces);
+  const sessionProjectKeys = useSidebarSessionStore((store) => store.projectKeys);
+  const sessionCollapsed = useSidebarSessionStore((store) => store.collapsed);
   const sidebarProjectGroups = visibleSidebarGroups(
     useUiStateStore((store) => store.sidebarProjectGroups),
     activeSpaceId,
@@ -1463,6 +1468,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : { id: "pin", label: gt`Pin project`, icon: "pin" },
                   ]
                 : []),
+              sessionProjectKeys.includes(group.projectKey)
+                ? { id: "leave-session", label: gt`Remove from session` }
+                : { id: "join-session", label: gt`Add to session` },
               {
                 id: "move-to-group",
                 label: gt`Move to folder`,
@@ -1494,6 +1502,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "join-session":
+            useSidebarSessionStore.getState().add(group.projectKey);
+            return;
+          case "leave-session":
+            useSidebarSessionStore.getState().remove(group.projectKey);
+            return;
           case "new-group":
             setGroupNameRequest({ kind: "create", projectKey: group.projectKey });
             return;
@@ -4464,9 +4478,95 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
+                        // Fork: the work session sits on top, with projects from any space.
+                        const { session: sessionFolders, rest: listedFolders } =
+                          splitSessionFolders(
+                            projectFolders,
+                            spaceFolders ?? [],
+                            sessionProjectKeys,
+                          );
+                        const pushProjectFolder = (
+                          folder: (typeof sessionFolders)[number],
+                          inSession: boolean,
+                        ) => {
+                          const folderRow = sidebarFolderRowId(folder.group.projectKey);
+                          const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
+                          items.push(
+                            <SidebarProjectFolderHeader
+                              key={`project-folder:${folder.group.projectKey}`}
+                              group={folder.group}
+                              collapsed={folder.collapsed}
+                              hiddenThreads={folder.hiddenThreads}
+                              // Fork: projects drag with useSidebarProjectDrag (folders, spaces, order).
+                              onDragProject={undefined}
+                              draggedProject={draggedProject}
+                              onDropProject={dropProject}
+                              onToggle={toggleProjectFolder}
+                              onNewThread={startThreadInProjectFolder}
+                              onContextMenu={handleProjectFolderContextMenu}
+                              dragProps={projectDrag.projectRowProps(folder.group, inSession)}
+                            />,
+                          );
+                          for (const thread of folder.threads) {
+                            items.push(renderThreadRow(thread, "active", folderRow));
+                          }
+                          if (showMore || folder.canShowLess) {
+                            items.push(
+                              <li
+                                key={`project-folder-more:${folder.group.projectKey}`}
+                                className="list-none"
+                              >
+                                <button
+                                  type="button"
+                                  data-sidebar-row={`${folderRow}:more`}
+                                  data-sidebar-parent={folderRow}
+                                  onClick={() =>
+                                    toggleProjectFolderShowAll(folder.group.projectKey)
+                                  }
+                                  className={REVEAL_ROW_CLASS_NAME}
+                                >
+                                  <ChevronDownIcon
+                                    aria-hidden
+                                    className={cn("size-4 shrink-0", !showMore && "rotate-180")}
+                                  />
+                                  {showMore
+                                    ? gt`${plural(
+                                        { count: folder.hiddenThreads.length },
+                                        {
+                                          one: part`Show ${{ count: folder.hiddenThreads.length }} more`,
+                                          other: part`Show ${{ count: folder.hiddenThreads.length }} more`,
+                                        },
+                                      )}`
+                                    : gt`Show less`}
+                                </button>
+                              </li>,
+                            );
+                          }
+                        };
+                        items.push(
+                          <SidebarSessionHeader
+                            key="fork-session"
+                            projectCount={sessionFolders.length}
+                            threads={sessionFolders.flatMap((folder) => [
+                              ...folder.threads,
+                              ...folder.hiddenThreads,
+                            ])}
+                            dragging={
+                              projectDrag.draggingProjectKey !== null &&
+                              !sessionProjectKeys.includes(projectDrag.draggingProjectKey)
+                            }
+                            dropProps={projectDrag.sessionDropProps()}
+                          />,
+                        );
+                        if (sessionFolders.length > 0) {
+                          if (!sessionCollapsed) {
+                            for (const folder of sessionFolders) pushProjectFolder(folder, true);
+                          }
+                          items.push(<SidebarSessionDivider key="fork-session-divider" />);
+                        }
                         // Fork: user folders (and Parked) group the project folders of this space.
                         const sections = sectionProjectFoldersByUserGroup(
-                          spaceFolders ?? [],
+                          listedFolders,
                           sidebarProjectGroups,
                         );
                         for (const { userGroup, folders } of sections) {
@@ -4489,61 +4589,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             );
                             if (groupCollapsed) continue;
                           }
-                          for (const folder of folders) {
-                            const folderRow = sidebarFolderRowId(folder.group.projectKey);
-                            const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-                            items.push(
-                              <SidebarProjectFolderHeader
-                                key={`project-folder:${folder.group.projectKey}`}
-                                group={folder.group}
-                                collapsed={folder.collapsed}
-                                hiddenThreads={folder.hiddenThreads}
-                                // Fork: projects drag with useSidebarProjectDrag (folders, spaces, order).
-                                onDragProject={undefined}
-                                draggedProject={draggedProject}
-                                onDropProject={dropProject}
-                                onToggle={toggleProjectFolder}
-                                onNewThread={startThreadInProjectFolder}
-                                onContextMenu={handleProjectFolderContextMenu}
-                                dragProps={projectDrag.projectRowProps(folder.group)}
-                              />,
-                            );
-                            for (const thread of folder.threads) {
-                              items.push(renderThreadRow(thread, "active", folderRow));
-                            }
-                            if (showMore || folder.canShowLess) {
-                              items.push(
-                                <li
-                                  key={`project-folder-more:${folder.group.projectKey}`}
-                                  className="list-none"
-                                >
-                                  <button
-                                    type="button"
-                                    data-sidebar-row={`${folderRow}:more`}
-                                    data-sidebar-parent={folderRow}
-                                    onClick={() =>
-                                      toggleProjectFolderShowAll(folder.group.projectKey)
-                                    }
-                                    className={REVEAL_ROW_CLASS_NAME}
-                                  >
-                                    <ChevronDownIcon
-                                      aria-hidden
-                                      className={cn("size-4 shrink-0", !showMore && "rotate-180")}
-                                    />
-                                    {showMore
-                                      ? gt`${plural(
-                                          { count: folder.hiddenThreads.length },
-                                          {
-                                            one: part`Show ${{ count: folder.hiddenThreads.length }} more`,
-                                            other: part`Show ${{ count: folder.hiddenThreads.length }} more`,
-                                          },
-                                        )}`
-                                      : gt`Show less`}
-                                  </button>
-                                </li>,
-                              );
-                            }
-                          }
+                          for (const folder of folders) pushProjectFolder(folder, false);
                         }
                         continue;
                       }

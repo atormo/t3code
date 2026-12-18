@@ -44,3 +44,14 @@ button[data-fork-drop="before"]::before {
 button[data-fork-drop="after"]::after {
   right: -2px;
 }
+
+/* The work session's empty drop zone lights up while a project hovers it. */
+[data-fork-session-zone][data-fork-drop="into"] {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  border-color: var(--primary);
+  border-style: solid;
+}
+[data-fork-session-header][data-fork-drop="into"] > div {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
