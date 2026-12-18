@@ -30,6 +30,14 @@ function keepSeparate(physicalKey: string) {
   }));
 }
 
+/** The parent's own checkout: the member with the shortest path, not a subfolder of it. */
+function parentPhysicalKey(parent: SidebarProjectSnapshot): string {
+  const top = parent.memberProjects
+    .filter((member) => member.environmentId === parent.environmentId)
+    .toSorted((a, b) => a.workspaceRoot.length - b.workspaceRoot.length)[0];
+  return top?.physicalProjectKey ?? derivePhysicalProjectKey(parent);
+}
+
 function showError(title: string, description: string) {
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
 }
@@ -50,8 +58,10 @@ export function useSubprojectActions() {
     if (!path) return;
     const child = { environmentId: parent.environmentId, workspaceRoot: path };
     const childKey = derivePhysicalProjectKey(child);
-    const parentKey = derivePhysicalProjectKey(parent);
-    if (parent.memberProjects.some((member) => member.physicalProjectKey === childKey)) {
+    // The folder can group several checkouts of one repository, the subfolder among them;
+    // the parent is the one at the top.
+    const parentKey = parentPhysicalKey(parent);
+    if (childKey === parentKey) {
       showError("Pick another folder", `That folder is ${parent.displayName} itself.`);
       return;
     }
