@@ -59,3 +59,19 @@ button[data-fork-drop="after"]::after {
   width: 1px;
   background: var(--border);
 }
+
+/* Cards: an area (~/dev/tormo.at…) or a project with subprojects, in a soft rounded box. */
+[data-fork-card] {
+  margin-block: 0.375rem;
+  padding: 0.1875rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+[data-fork-card][data-tinted] {
+  background: color-mix(in oklab, var(--fork-card) 9%, transparent);
+  border-color: color-mix(in oklab, var(--fork-card) 24%, transparent);
+}
+[data-fork-card] [data-fork-card-icon] {
+  color: var(--fork-card, var(--muted-foreground));
+}

@@ -326,6 +326,14 @@ import {
 import { useSubprojectsStore } from "../fork/sidebar/subprojectsStore";
 import { useSubprojectActions } from "../fork/sidebar/useSubprojectActions";
 import { useProjectListStore } from "../fork/sidebar/projectListStore";
+import { areaName, areaOf, groupIntoAreas } from "../fork/sidebar/cards.logic";
+import {
+  applyCardColorChoice,
+  cardColorMenuItems,
+  SidebarAreaHeader,
+  SidebarCard,
+} from "../fork/sidebar/SidebarCard";
+import { useSidebarCardsStore } from "../fork/sidebar/cardsStore";
 import { SidebarProjectsHeader } from "../fork/sidebar/SidebarProjectsHeader";
 import {
   SidebarProjectGroupNameDialog,
@@ -1167,6 +1175,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const projectsCollapsed = useProjectListStore((store) => store.collapsed);
   const subprojectLinks = useSubprojectsStore((store) => store.links);
   const separateSubprojects = useSubprojectsStore((store) => store.separate);
+  const collapsedCards = useSidebarCardsStore((store) => store.collapsed);
   const subprojectActions = useSubprojectActions();
   const sidebarProjectGroups = visibleSidebarGroups(
     useUiStateStore((store) => store.sidebarProjectGroups),
@@ -1459,8 +1468,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       group: SidebarProjectSnapshot,
       position: { x: number; y: number },
       source: ContextMenuSource,
-      // Fork: a subproject's menu can take it out of its parent.
-      isSubproject = false,
+      // Fork: a subproject's menu can take it out of its parent; a card's can tint it.
+      kind: "plain" | "subproject" | "card" = "plain",
     ) => {
       const api = readLocalApi();
       if (!api) return;
@@ -1477,7 +1486,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : { id: "pin", label: gt`Pin project`, icon: "pin" },
                   ]
                 : []),
-              isSubproject
+              ...(kind === "card"
+                ? [
+                    {
+                      id: "card-color",
+                      label: gt`Card color`,
+                      children: cardColorMenuItems(group.projectKey),
+                    },
+                  ]
+                : []),
+              kind === "subproject"
                 ? { id: "make-separate", label: gt`Make separate project` }
                 : { id: "new-subproject", label: gt`New subproject…` },
               {
@@ -1506,6 +1524,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
+        if (applyCardColorChoice(group.projectKey, clicked.value)) return;
         if (clicked.value.startsWith("group:")) {
           moveProjectToGroup(group.projectKey, clicked.value.slice("group:".length));
           return;
@@ -1546,7 +1565,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       group: SidebarProjectSnapshot,
       position: { x: number; y: number },
       source: ContextMenuSource,
-    ) => handleProjectFolderContextMenu(group, position, source, true),
+    ) => handleProjectFolderContextMenu(group, position, source, "subproject"),
+  );
+  const handleProjectCardContextMenu = useStableCallback(
+    (
+      group: SidebarProjectSnapshot,
+      position: { x: number; y: number },
+      source: ContextMenuSource,
+    ) => handleProjectFolderContextMenu(group, position, source, "card"),
   );
 
   const toggleSidebarProjectGroup = useStableCallback((userGroup: SidebarProjectGroup) => {
@@ -1676,6 +1702,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders === null
       ? null
       : scopeFoldersToSpace(projectFolders, sidebarSpaces, activeSpaceId);
+  // Fork: each project's area, the ~/dev folder holding it (see cards.logic).
+  const trimTrailingSlash = (path: string) => path.replace(/[\\/]+$/, "");
+  const projectRootSet = new Set(
+    (projectFolders ?? []).flatMap((folder) =>
+      folder.group.memberProjects.map((member) => trimTrailingSlash(member.workspaceRoot)),
+    ),
+  );
+  const areaOfFolder = (folder: { readonly group: SidebarProjectSnapshot }) => {
+    const home = serverConfigs.get(folder.group.environmentId)?.homeDirectory;
+    return areaOf(
+      folder.group.workspaceRoot,
+      home ? `${trimTrailingSlash(home)}/dev` : null,
+      projectRootSet,
+    );
+  };
   // Fork: which project folder is drawn inside which.
   const subprojectParents = resolveSubprojectParents(
     projectFolders ?? [],
@@ -4503,7 +4544,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         );
                         const pushProjectFolder = (
                           folder: (typeof listedFolders)[number],
-                          into: ReactNode[] = items,
+                          target: ReactNode[] = items,
+                          insideCard = false,
                         ) => {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
@@ -4512,6 +4554,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             projectFolders,
                             subprojectParents,
                           );
+                          // Fork: a project with subprojects gets its own card.
+                          const ownCard = subprojects.length > 0 && !insideCard;
+                          const into: ReactNode[] = ownCard ? [] : target;
                           into.push(
                             <SidebarProjectFolderHeader
                               key={`project-folder:${folder.group.projectKey}`}
@@ -4538,7 +4583,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               onContextMenu={
                                 subprojectParents.has(folder.group.projectKey)
                                   ? handleSubprojectContextMenu
-                                  : handleProjectFolderContextMenu
+                                  : subprojects.length > 0
+                                    ? handleProjectCardContextMenu
+                                    : handleProjectFolderContextMenu
                               }
                               dragProps={projectDrag.projectRowProps(folder.group)}
                             />,
@@ -4580,7 +4627,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           if (!folder.collapsed && subprojects.length > 0) {
                             const nested: ReactNode[] = [];
-                            for (const sub of subprojects) pushProjectFolder(sub, nested);
+                            for (const sub of subprojects) pushProjectFolder(sub, nested, true);
                             into.push(
                               <li
                                 key={`subprojects:${folder.group.projectKey}`}
@@ -4588,6 +4635,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               >
                                 <ul data-fork-subprojects="">{nested}</ul>
                               </li>,
+                            );
+                          }
+                          if (ownCard) {
+                            target.push(
+                              <SidebarCard
+                                key={`card:${folder.group.projectKey}`}
+                                cardId={folder.group.projectKey}
+                              >
+                                {into}
+                              </SidebarCard>,
                             );
                           }
                         };
@@ -4628,7 +4685,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             );
                             if (groupCollapsed) continue;
                           }
-                          for (const folder of folders) pushProjectFolder(folder);
+                          for (const entry of groupIntoAreas(folders, areaOfFolder)) {
+                            if (entry.kind === "folder") {
+                              pushProjectFolder(entry.folder);
+                              continue;
+                            }
+                            // Fork: an area (~/dev/tormo.at…) is a card holding its projects.
+                            const inner: ReactNode[] = [
+                              <SidebarAreaHeader
+                                key={`area:${entry.area}`}
+                                area={entry.area}
+                                name={areaName(entry.area)}
+                                projectCount={entry.folders.length}
+                                threads={entry.folders.flatMap((folder) => [
+                                  ...folder.threads,
+                                  ...folder.hiddenThreads,
+                                ])}
+                              />,
+                            ];
+                            if (!collapsedCards[entry.area]) {
+                              for (const folder of entry.folders) {
+                                pushProjectFolder(folder, inner, true);
+                              }
+                            }
+                            items.push(
+                              <SidebarCard key={`card:${entry.area}`} cardId={entry.area}>
+                                {inner}
+                              </SidebarCard>,
+                            );
+                          }
                         }
                         continue;
                       }

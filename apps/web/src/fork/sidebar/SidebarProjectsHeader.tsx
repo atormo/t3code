@@ -25,7 +25,7 @@ const DOT_CLASS: Record<ActivityStatus, string> = {
 const STATUS_ORDER = ["attention", "failed", "unread", "working"] as const;
 
 /** One dot and count per status the threads are in: working, waiting on you, done, failed. */
-function StatusCounts({ threads }: { threads: readonly EnvironmentThreadShell[] }) {
+export function StatusCounts({ threads }: { threads: readonly EnvironmentThreadShell[] }) {
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const statuses = threads.flatMap((thread) => {
     const status = resolveSidebarFolderDot([

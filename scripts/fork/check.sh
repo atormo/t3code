@@ -22,6 +22,7 @@ vp test run \
   apps/web/src/fork/statusbar/KeepAwake.browser.test.tsx \
   apps/web/src/fork/sidebar/projectOrganization.test.ts \
   apps/web/src/fork/sidebar/subprojects.logic.test.ts \
+  apps/web/src/fork/sidebar/cards.logic.test.ts \
   apps/web/src/components/files/FilePreviewPanel.browser.test.tsx \
   apps/web/src/rightPanelStore.test.ts \
   apps/desktop/src/fork/forkUpdates.test.ts \
