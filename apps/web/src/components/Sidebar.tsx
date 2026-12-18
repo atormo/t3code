@@ -319,6 +319,13 @@ import {
 import { useSidebarSpacesStore } from "../fork/sidebar/sidebarSpacesStore";
 import { useSidebarProjectDrag } from "../fork/sidebar/useSidebarProjectDrag";
 import { splitSessionFolders } from "../fork/sidebar/session.logic";
+import {
+  resolveSubprojectParents,
+  subprojectsOf,
+  withoutSubprojects,
+} from "../fork/sidebar/subprojects.logic";
+import { useSubprojectsStore } from "../fork/sidebar/subprojectsStore";
+import { useSubprojectActions } from "../fork/sidebar/useSubprojectActions";
 import { useSidebarSessionStore } from "../fork/sidebar/sessionStore";
 import { SidebarProjectsHeader, SidebarSessionHeader } from "../fork/sidebar/SidebarSessionHeader";
 import {
@@ -1161,6 +1168,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sessionProjectKeys = useSidebarSessionStore((store) => store.projectKeys);
   const sessionCollapsed = useSidebarSessionStore((store) => store.collapsed);
   const projectsCollapsed = useSidebarSessionStore((store) => store.projectsCollapsed);
+  const subprojectLinks = useSubprojectsStore((store) => store.links);
+  const subprojectActions = useSubprojectActions();
   const sidebarProjectGroups = visibleSidebarGroups(
     useUiStateStore((store) => store.sidebarProjectGroups),
     activeSpaceId,
@@ -1471,6 +1480,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               sessionProjectKeys.includes(group.projectKey)
                 ? { id: "leave-session", label: gt`Remove from session` }
                 : { id: "join-session", label: gt`Add to session` },
+              group.memberProjects.some(
+                (member) => subprojectLinks[member.physicalProjectKey] !== undefined,
+              )
+                ? { id: "make-separate", label: gt`Make separate project` }
+                : { id: "new-subproject", label: gt`New subproject…` },
               {
                 id: "move-to-group",
                 label: gt`Move to folder`,
@@ -1502,6 +1516,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "new-subproject":
+            void subprojectActions.createSubproject(group);
+            return;
+          case "make-separate":
+            subprojectActions.makeSeparate(group);
+            return;
           case "join-session":
             useSidebarSessionStore.getState().add(group.projectKey);
             return;
@@ -4479,18 +4499,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             spaceFolders ?? [],
                             sessionProjectKeys,
                           );
+                        // Fork: subprojects are drawn inside their parent project.
+                        const subprojectParents = resolveSubprojectParents(
+                          projectFolders,
+                          subprojectLinks,
+                        );
+                        const topLevelFolders = withoutSubprojects(
+                          listedFolders,
+                          subprojectParents,
+                        );
                         const pushProjectFolder = (
                           folder: (typeof sessionFolders)[number],
                           inSession: boolean,
+                          into: ReactNode[] = items,
                         ) => {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-                          items.push(
+                          const subprojects = subprojectsOf(
+                            folder.group.projectKey,
+                            projectFolders,
+                            subprojectParents,
+                            sessionProjectKeys,
+                          );
+                          into.push(
                             <SidebarProjectFolderHeader
                               key={`project-folder:${folder.group.projectKey}`}
                               group={folder.group}
                               collapsed={folder.collapsed}
-                              hiddenThreads={folder.hiddenThreads}
+                              // Closed, the parent's dot and count cover its subprojects too.
+                              hiddenThreads={
+                                folder.collapsed && subprojects.length > 0
+                                  ? [
+                                      ...folder.hiddenThreads,
+                                      ...subprojects.flatMap((sub) => [
+                                        ...sub.threads,
+                                        ...sub.hiddenThreads,
+                                      ]),
+                                    ]
+                                  : folder.hiddenThreads
+                              }
                               // Fork: projects drag with useSidebarProjectDrag (folders, spaces, order).
                               onDragProject={undefined}
                               draggedProject={draggedProject}
@@ -4502,10 +4549,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const thread of folder.threads) {
-                            items.push(renderThreadRow(thread, "active", folderRow));
+                            into.push(renderThreadRow(thread, "active", folderRow));
                           }
                           if (showMore || folder.canShowLess) {
-                            items.push(
+                            into.push(
                               <li
                                 key={`project-folder-more:${folder.group.projectKey}`}
                                 className="list-none"
@@ -4536,6 +4583,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </li>,
                             );
                           }
+                          if (!folder.collapsed && subprojects.length > 0) {
+                            const nested: ReactNode[] = [];
+                            for (const sub of subprojects) pushProjectFolder(sub, false, nested);
+                            into.push(
+                              <li
+                                key={`subprojects:${folder.group.projectKey}`}
+                                className="list-none"
+                              >
+                                <ul data-fork-subprojects="">{nested}</ul>
+                              </li>,
+                            );
+                          }
                         };
                         items.push(
                           <SidebarSessionHeader
@@ -4559,7 +4618,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         items.push(
                           <SidebarProjectsHeader
                             key="fork-projects"
-                            projectCount={listedFolders.length}
+                            projectCount={topLevelFolders.length}
                             threads={listedFolders.flatMap((folder) => [
                               ...folder.threads,
                               ...folder.hiddenThreads,
@@ -4570,7 +4629,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         if (projectsCollapsed) continue;
                         // Fork: user folders (and Parked) group the project folders of this space.
                         const sections = sectionProjectFoldersByUserGroup(
-                          listedFolders,
+                          topLevelFolders,
                           sidebarProjectGroups,
                         );
                         for (const { userGroup, folders } of sections) {

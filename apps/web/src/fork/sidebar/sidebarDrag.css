@@ -55,3 +55,18 @@ button[data-fork-drop="after"]::after {
   background: color-mix(in oklab, var(--primary) 14%, transparent);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
+
+/* Subprojects hang off a guide line under their parent project. */
+[data-fork-subprojects] {
+  position: relative;
+  margin-inline-start: 1.05rem;
+  padding-inline-start: 0.5rem;
+}
+[data-fork-subprojects]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.25rem;
+  inset-inline-start: 0;
+  width: 1px;
+  background: var(--border);
+}
