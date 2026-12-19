@@ -319,6 +319,7 @@ import {
 import { useSidebarSpacesStore } from "../fork/sidebar/sidebarSpacesStore";
 import { useSidebarProjectDrag } from "../fork/sidebar/useSidebarProjectDrag";
 import {
+  detachParkedSubprojects,
   resolveSubprojectParents,
   subprojectsOf,
   withoutSubprojects,
@@ -1730,10 +1731,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
   };
   // Fork: which project folder is drawn inside which.
-  const subprojectParents = resolveSubprojectParents(
-    projectFolders ?? [],
-    subprojectLinks,
-    separateSubprojects,
+  const parkedProjectKeys = new Set(
+    sidebarProjectGroups.filter(isParkedGroup).flatMap((group) => group.projectKeys),
+  );
+  const subprojectParents = detachParkedSubprojects(
+    resolveSubprojectParents(projectFolders ?? [], subprojectLinks, separateSubprojects),
+    (projectKey) => parkedProjectKeys.has(projectKey),
   );
   const spaceDraftKeys =
     projectFolders === null

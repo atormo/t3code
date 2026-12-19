@@ -104,3 +104,11 @@ export function withoutSubprojects<TFolder extends NestableFolder>(
 ): TFolder[] {
   return folders.filter((folder) => !parents.has(folder.group.projectKey));
 }
+
+/** A parked subproject leaves its parent, so it shows only under Parked. */
+export function detachParkedSubprojects(
+  parents: ReadonlyMap<string, string>,
+  isParked: (projectKey: string) => boolean,
+): ReadonlyMap<string, string> {
+  return new Map([...parents].filter(([child]) => !isParked(child)));
+}

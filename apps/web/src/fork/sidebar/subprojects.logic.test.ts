@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveSubprojectParents, subprojectsOf, withoutSubprojects } from "./subprojects.logic";
+import {
+  detachParkedSubprojects,
+  resolveSubprojectParents,
+  subprojectsOf,
+  withoutSubprojects,
+} from "./subprojects.logic";
 
 const folder = (
   projectKey: string,
@@ -62,5 +67,16 @@ describe("subprojects", () => {
       "plastick-database",
       "plastick",
     ]);
+  });
+});
+
+describe("detachParkedSubprojects", () => {
+  it("takes only parked subprojects out of their parent", () => {
+    const parents = new Map([
+      ["muhju", "plastick"],
+      ["volta", "plastick"],
+    ]);
+    const kept = detachParkedSubprojects(parents, (key) => key === "muhju");
+    expect([...kept.keys()]).toEqual(["volta"]);
   });
 });
