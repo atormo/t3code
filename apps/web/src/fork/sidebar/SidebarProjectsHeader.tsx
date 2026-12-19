@@ -1,12 +1,14 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ChevronDownIcon, LayersIcon } from "lucide-react";
+import { ChevronDownIcon, LayersIcon, PlusIcon, WrenchIcon } from "lucide-react";
 import { memo } from "react";
 
 import {
   resolveSidebarFolderDot,
   resolveThreadLastVisitedAt,
 } from "../../components/Sidebar.logic";
+import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { useUiStateStore } from "../../uiStateStore";
 import {
@@ -15,6 +17,7 @@ import {
   summarizeActivity,
 } from "../statusbar/activity.logic";
 import { useProjectListStore } from "./projectListStore";
+import { SIDEBAR_TAB_LABEL, SIDEBAR_TABS, type SidebarTab } from "./tabs.logic";
 
 const DOT_CLASS: Record<ActivityStatus, string> = {
   attention: "bg-warning",
@@ -53,44 +56,84 @@ export function StatusCounts({ threads }: { threads: readonly EnvironmentThreadS
 }
 
 /**
- * Heads the project list. Closed, it hides every folder and project and
- * still shows what their threads are doing.
+ * Heads the project list: the Projects and Admin tabs, an add-project button and a fold.
+ * Closed, it hides every folder and project and still shows what their threads are doing.
+ * A tab that is not on show still shows its threads' dots, so work there is not missed.
  */
 export const SidebarProjectsHeader = memo(function SidebarProjectsHeader(props: {
-  projectCount: number;
-  threads: readonly EnvironmentThreadShell[];
+  projectCount: Record<SidebarTab, number>;
+  threads: Record<SidebarTab, readonly EnvironmentThreadShell[]>;
+  onAddProject: () => void;
 }) {
   const collapsed = useProjectListStore((state) => state.collapsed);
   const setCollapsed = useProjectListStore((state) => state.setCollapsed);
+  const tab = useProjectListStore((state) => state.tab);
+  const setTab = useProjectListStore((state) => state.setTab);
   return (
     <li data-testid="sidebar-projects-header" className="relative mb-1 list-none">
-      <button
-        type="button"
-        role="treeitem"
-        tabIndex={-1}
-        data-sidebar-row="fork-projects"
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed(!collapsed)}
-        className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <LayersIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
-        <span className="shrink-0 text-xs font-semibold tracking-wide text-sidebar-muted-foreground uppercase">
-          Projects
-        </span>
-        <span className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
-          {props.projectCount}
-        </span>
-        <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
-          {collapsed && <StatusCounts threads={props.threads} />}
-        </span>
-        <ChevronDownIcon
-          aria-hidden
-          className={cn(
-            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
-            collapsed && "-rotate-90",
-          )}
-        />
-      </button>
+      <div className="flex h-7 items-center gap-1 px-(--sidebar-row-content-inset)">
+        <div
+          role="tablist"
+          aria-label="Project tabs"
+          className="flex min-w-0 flex-1 items-center gap-1"
+        >
+          {SIDEBAR_TABS.map((candidate) => {
+            const selected = candidate === tab;
+            return (
+              <button
+                key={candidate}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                data-sidebar-row={`fork-tab:${candidate}`}
+                onClick={() => (selected ? setCollapsed(!collapsed) : setTab(candidate))}
+                className={cn(
+                  "flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-(--control-radius) px-1.5 text-xs font-semibold tracking-wide uppercase outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  selected ? "text-sidebar-foreground" : "text-sidebar-muted-foreground",
+                )}
+              >
+                {candidate === "projects" ? (
+                  <LayersIcon aria-hidden className="size-3.5 shrink-0" />
+                ) : (
+                  <WrenchIcon aria-hidden className="size-3.5 shrink-0" />
+                )}
+                {SIDEBAR_TAB_LABEL[candidate]}
+                <span className="font-normal tabular-nums text-sidebar-muted-foreground">
+                  {props.projectCount[candidate]}
+                </span>
+                {(!selected || collapsed) && <StatusCounts threads={props.threads[candidate]} />}
+              </button>
+            );
+          })}
+        </div>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label="Add project"
+                onClick={props.onAddProject}
+              />
+            }
+          >
+            <PlusIcon aria-hidden />
+          </TooltipTrigger>
+          <TooltipPopup>Add project</TooltipPopup>
+        </Tooltip>
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={collapsed ? "Show projects" : "Hide projects"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("transition-transform", collapsed && "-rotate-90")}
+          />
+        </Button>
+      </div>
     </li>
   );
 });

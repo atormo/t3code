@@ -325,7 +325,9 @@ import {
 } from "../fork/sidebar/subprojects.logic";
 import { useSubprojectsStore } from "../fork/sidebar/subprojectsStore";
 import { useSubprojectActions } from "../fork/sidebar/useSubprojectActions";
+import { useRemoveProject } from "../fork/sidebar/useRemoveProject";
 import { useProjectListStore } from "../fork/sidebar/projectListStore";
+import { tabOf } from "../fork/sidebar/tabs.logic";
 import { areaName, areaOf, groupIntoAreas } from "../fork/sidebar/cards.logic";
 import {
   applyCardColorChoice,
@@ -1173,10 +1175,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const activeSpaceId = useSidebarSpacesStore((store) => store.activeSpaceId);
   const sidebarSpaces = useSidebarSpacesStore((store) => store.spaces);
   const projectsCollapsed = useProjectListStore((store) => store.collapsed);
+  // Fork: the sidebar's Projects and Admin tabs (see tabs.logic).
+  const projectTab = useProjectListStore((store) => store.tab);
+  const tabPlacement = useProjectListStore((store) => store.placement);
+  const placeInTab = useProjectListStore((store) => store.place);
+  const tabOfFolder = (group: SidebarProjectSnapshot) => {
+    const home = serverConfigs.get(group.environmentId)?.homeDirectory;
+    return tabOf(group, tabPlacement, home ? `${home.replace(/[\\/]+$/, "")}/dev` : null);
+  };
   const subprojectLinks = useSubprojectsStore((store) => store.links);
   const separateSubprojects = useSubprojectsStore((store) => store.separate);
   const collapsedCards = useSidebarCardsStore((store) => store.collapsed);
   const subprojectActions = useSubprojectActions();
+  const removeProject = useRemoveProject();
   const sidebarProjectGroups = visibleSidebarGroups(
     useUiStateStore((store) => store.sidebarProjectGroups),
     activeSpaceId,
@@ -1498,6 +1509,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               kind === "subproject"
                 ? { id: "make-separate", label: gt`Make separate project` }
                 : { id: "new-subproject", label: gt`New subproject…` },
+              ...(kind === "subproject"
+                ? []
+                : [
+                    tabOfFolder(group) === "admin"
+                      ? { id: "tab:projects", label: gt`Move to Projects tab` }
+                      : { id: "tab:admin", label: gt`Move to Admin tab` },
+                  ]),
               {
                 id: "move-to-group",
                 label: gt`Move to folder`,
@@ -1518,6 +1536,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ],
               },
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              {
+                id: "remove-project",
+                label: gt`Delete project…`,
+                icon: "trash",
+                destructive: true,
+                separatorBefore: true,
+              },
             ],
             position,
             source,
@@ -1525,6 +1550,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
         if (applyCardColorChoice(group.projectKey, clicked.value)) return;
+        if (clicked.value === "tab:admin" || clicked.value === "tab:projects") {
+          placeInTab(group.projectKey, clicked.value === "tab:admin" ? "admin" : "projects");
+          return;
+        }
         if (clicked.value.startsWith("group:")) {
           moveProjectToGroup(group.projectKey, clicked.value.slice("group:".length));
           return;
@@ -1554,6 +1583,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
+            return;
+          case "remove-project":
+            void removeProject(group);
             return;
         }
       })();
@@ -4538,10 +4570,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         // Fork: subprojects are drawn inside their parent project.
                         const listedFolders = spaceFolders ?? [];
-                        const topLevelFolders = withoutSubprojects(
+                        const allTopLevelFolders = withoutSubprojects(
                           listedFolders,
                           subprojectParents,
                         );
+                        // Fork: only the projects of the tab on show; subprojects follow their parent.
+                        const topLevelFolders = allTopLevelFolders.filter(
+                          (folder) => tabOfFolder(folder.group) === projectTab,
+                        );
+                        const tabThreads = (tab: "projects" | "admin") =>
+                          allTopLevelFolders
+                            .flatMap((folder) =>
+                              tabOfFolder(folder.group) === tab
+                                ? [
+                                    folder,
+                                    ...subprojectsOf(
+                                      folder.group.projectKey,
+                                      listedFolders,
+                                      subprojectParents,
+                                    ),
+                                  ]
+                                : [],
+                            )
+                            .flatMap((folder) => [...folder.threads, ...folder.hiddenThreads]);
+                        const tabCount = (tab: "projects" | "admin") =>
+                          allTopLevelFolders.filter((folder) => tabOfFolder(folder.group) === tab)
+                            .length;
                         const pushProjectFolder = (
                           folder: (typeof listedFolders)[number],
                           target: ReactNode[] = items,
@@ -4652,11 +4706,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         items.push(
                           <SidebarProjectsHeader
                             key="fork-projects"
-                            projectCount={topLevelFolders.length}
-                            threads={listedFolders.flatMap((folder) => [
-                              ...folder.threads,
-                              ...folder.hiddenThreads,
-                            ])}
+                            projectCount={{
+                              projects: tabCount("projects"),
+                              admin: tabCount("admin"),
+                            }}
+                            threads={{
+                              projects: tabThreads("projects"),
+                              admin: tabThreads("admin"),
+                            }}
+                            onAddProject={openAddProjectCommandPalette}
                           />,
                         );
                         if (projectsCollapsed) continue;
