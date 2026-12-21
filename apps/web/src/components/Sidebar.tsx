@@ -337,6 +337,7 @@ import {
 } from "../fork/sidebar/SidebarCard";
 import { useSidebarCardsStore } from "../fork/sidebar/cardsStore";
 import { SidebarProjectsHeader } from "../fork/sidebar/SidebarProjectsHeader";
+import { SidebarInProgress } from "../fork/inprogress/SidebarInProgress";
 import {
   SidebarProjectGroupNameDialog,
   type SidebarProjectGroupNameRequest,
@@ -4663,6 +4664,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             );
                           }
                         };
+                        // Fork: the chats in progress, from every project, above the list.
+                        items.push(<SidebarInProgress key="fork-in-progress" />);
                         // Fork: one header folds the whole project list away.
                         items.push(
                           <SidebarProjectsHeader

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { InProgressSwitcher } from "../fork/inprogress/InProgressSwitcher";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
@@ -514,6 +515,8 @@ export function AppSidebarLayout({
         {children}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
+        {/* Fork: ⌘E switches between the chats in progress. */}
+        <InProgressSwitcher />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
