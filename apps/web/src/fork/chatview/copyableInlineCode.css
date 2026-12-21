@@ -1,0 +1,12 @@
+/* Inline code that copies on click: a bare button that keeps the text's own look. */
+[data-fork-copy-code] {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3em;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  vertical-align: baseline;
+  cursor: copy;
+}

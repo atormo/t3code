@@ -1,4 +1,5 @@
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
+import { CopyableInlineCode } from "../fork/chatview/CopyableInlineCode";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -1489,6 +1490,12 @@ function MarkdownCode({
         inlineCodeFilePathCandidate(codeText) ?? codeText.trim(),
       );
     }
+    // Fork: inline code copies itself on click.
+    return (
+      <CopyableInlineCode {...props} className={className} text={codeText}>
+        {children}
+      </CopyableInlineCode>
+    );
   }
   return (
     <code {...props} className={className}>
