@@ -15,6 +15,7 @@ import { useUiStateStore } from "../../uiStateStore";
 import type { ActivityStatus } from "../statusbar/activity.logic";
 import { selectInProgress } from "./inProgress.logic";
 import { useInProgressStore } from "./inProgressStore";
+import { openQuietly } from "./quietNavigation";
 
 export interface InProgressThread {
   readonly key: string;
@@ -68,6 +69,7 @@ export function useInProgressThreads(): readonly InProgressThread[] {
 export function useOpenThread() {
   const navigate = useNavigate();
   return useStableCallback((ref: ScopedThreadRef) => {
+    openQuietly(scopedThreadKey(ref));
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
   });
 }

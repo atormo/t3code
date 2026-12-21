@@ -338,6 +338,7 @@ import {
 import { useSidebarCardsStore } from "../fork/sidebar/cardsStore";
 import { SidebarProjectsHeader } from "../fork/sidebar/SidebarProjectsHeader";
 import { SidebarInProgress } from "../fork/inprogress/SidebarInProgress";
+import { isQuietRoute } from "../fork/inprogress/quietNavigation";
 import {
   SidebarProjectGroupNameDialog,
   type SidebarProjectGroupNameRequest,
@@ -1316,7 +1317,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
-  const routeKeyInPlace = routeDraftThread?.promotedTo != null;
+  // Fork: a chat opened from In progress or ⌘E leaves the sidebar scrolled where it was.
+  const routeKeyInPlace = routeDraftThread?.promotedTo != null || isQuietRoute(routeRowThreadKey);
   // An unsent draft or a utility page such as Pull Requests lists no row but is
   // still a route, so returning to the previous thread counts as a new route;
   // null is left for Settings' gap.
