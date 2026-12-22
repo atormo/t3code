@@ -34,7 +34,7 @@ vp test run \
   apps/web/src/fork/board/board.logic.test.ts \
   apps/web/src/fork/chatview/disclosureDefaults.test.ts \
   apps/web/src/fork/chatview/screenshotMedia.test.ts \
-  apps/web/src/fork/chatview/CopyableInlineCode.browser.test.tsx \
+  apps/web/src/fork/chatview/InlineCodeCopy.browser.test.tsx \
   apps/web/src/lib/imageCompression.test.ts \
   apps/web/src/components/chat/MessagesTimeline.logic.test.ts \
   apps/server/src/skills/skillRemoval.test.ts \

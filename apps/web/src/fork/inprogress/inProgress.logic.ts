@@ -32,16 +32,16 @@ export function selectInProgress<T extends InProgressCandidate>(
     .toSorted((a, b) => b.createdAt - a.createdAt);
 }
 
-/** The switcher's order: the chat you were in before this one first, the current one last. */
+/**
+ * The switcher's order: the chat you are in first, then the rest in the same order as In
+ * progress, so the list never reshuffles. The highlight starts on the second row.
+ */
 export function switcherOrder<T extends InProgressCandidate>(
   threads: readonly T[],
   currentKey: string | null,
 ): T[] {
-  return threads.toSorted((a, b) => {
-    if (a.key === currentKey) return 1;
-    if (b.key === currentKey) return -1;
-    return b.touchedAt - a.touchedAt;
-  });
+  const current = threads.filter((thread) => thread.key === currentKey);
+  return [...current, ...threads.filter((thread) => thread.key !== currentKey)];
 }
 
 /** Case- and accent-blind match on title or project name. */

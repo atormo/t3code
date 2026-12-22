@@ -20,14 +20,16 @@ const isSwitcherKey = (event: globalThis.KeyboardEvent) =>
   !event.altKey;
 
 /**
- * ⌘E: a Raycast-style switcher over the chats in progress. It opens on the chat you were in
- * before, so ⌘E then Enter flips between two chats. Type to filter; ⌘E again moves down, and
- * letting go of ⌘ after that opens the highlighted chat.
+ * ⌘E: a Raycast-style switcher over the chats in progress. The chat you are in heads the list
+ * and the highlight starts on the next one, so ⌘E then Enter changes chat. Type to filter; ⌘E
+ * again moves down, and letting go of ⌘ after that opens the highlighted chat. A click or tap
+ * outside closes it.
  */
 export function InProgressSwitcher() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
+  const contentRef = useRef<HTMLDivElement>(null);
   const cycledRef = useRef(false);
   const threads = useInProgressThreads();
   const openThread = useOpenThread();
@@ -56,6 +58,8 @@ export function InProgressSwitcher() {
     event.preventDefault();
     event.stopPropagation();
     if (!open) {
+      // Start on the chat after the one you are in, so Enter changes chat.
+      setHighlight(results[0]?.key === currentKey && results.length > 1 ? 1 : 0);
       setOpen(true);
       return;
     }
@@ -66,8 +70,14 @@ export function InProgressSwitcher() {
     const modifier = isMac ? "Meta" : "Control";
     if (open && cycledRef.current && event.key === modifier) choose(index);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- global shortcut listener, attached once
+  const onPointerDown = useEffectEvent((event: PointerEvent) => {
+    if (!open || !(event.target instanceof Node)) return;
+    if (!contentRef.current?.contains(event.target)) close();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- global shortcut and outside-tap listeners, attached once
   useEffect(() => {
+    const pointer = (event: PointerEvent) => onPointerDown(event);
+    document.addEventListener("pointerdown", pointer, true);
     const down = (event: globalThis.KeyboardEvent) => onKeyDown(event);
     const up = (event: globalThis.KeyboardEvent) => onKeyUp(event);
     window.addEventListener("keydown", down, true);
@@ -75,6 +85,7 @@ export function InProgressSwitcher() {
     return () => {
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
+      document.removeEventListener("pointerdown", pointer, true);
     };
   }, []);
 
@@ -97,67 +108,69 @@ export function InProgressSwitcher() {
           className="overflow-hidden"
           onBackdropPointerDown={close}
         >
-          <div className="flex items-center gap-2 border-b px-4 py-3">
-            <SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              autoFocus
-              role="combobox"
-              aria-expanded
-              aria-controls="fork-in-progress-results"
-              aria-activedescendant={
-                results[index] ? `fork-in-progress-${results[index].key}` : undefined
-              }
-              aria-label="Search chats in progress"
-              placeholder="Chats in progress…"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setHighlight(0);
-              }}
-              onKeyDown={onInputKeyDown}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
-            />
-            <Kbd>{isMac ? "⌘E" : "Ctrl E"}</Kbd>
+          <div ref={contentRef}>
+            <div className="flex items-center gap-2 border-b px-4 py-3">
+              <SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <input
+                autoFocus
+                role="combobox"
+                aria-expanded
+                aria-controls="fork-in-progress-results"
+                aria-activedescendant={
+                  results[index] ? `fork-in-progress-${results[index].key}` : undefined
+                }
+                aria-label="Search chats in progress"
+                placeholder="Chats in progress…"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setHighlight(0);
+                }}
+                onKeyDown={onInputKeyDown}
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
+              />
+              <Kbd>{isMac ? "⌘E" : "Ctrl E"}</Kbd>
+            </div>
+            <ul
+              id="fork-in-progress-results"
+              role="listbox"
+              aria-label="Chats in progress"
+              className="flex max-h-80 flex-col overflow-y-auto p-2"
+            >
+              {results.length === 0 && (
+                <li className="px-2 py-6 text-center text-sm text-muted-foreground">
+                  {threads.length === 0 ? "No chats in progress" : "No matches"}
+                </li>
+              )}
+              {results.map((thread, position) => (
+                <li
+                  key={thread.key}
+                  id={`fork-in-progress-${thread.key}`}
+                  role="option"
+                  aria-selected={position === index}
+                  onPointerMove={() => setHighlight(position)}
+                  onClick={() => choose(position)}
+                  className={cn(
+                    "flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm",
+                    position === index && "bg-(--contrast-command-highlight)",
+                  )}
+                >
+                  <InProgressDot status={thread.status} />
+                  {thread.project && (
+                    <ProjectFavicon project={thread.project} className="size-4 shrink-0" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                  {thread.key === currentKey && (
+                    <span className="shrink-0 text-xs text-muted-foreground">Current</span>
+                  )}
+                  <span className="max-w-[35%] shrink-0 truncate text-xs text-muted-foreground">
+                    {thread.project?.title}
+                    {thread.status ? ` · ${ACTIVITY_LABEL[thread.status]}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul
-            id="fork-in-progress-results"
-            role="listbox"
-            aria-label="Chats in progress"
-            className="flex max-h-80 flex-col overflow-y-auto p-2"
-          >
-            {results.length === 0 && (
-              <li className="px-2 py-6 text-center text-sm text-muted-foreground">
-                {threads.length === 0 ? "No chats in progress" : "No matches"}
-              </li>
-            )}
-            {results.map((thread, position) => (
-              <li
-                key={thread.key}
-                id={`fork-in-progress-${thread.key}`}
-                role="option"
-                aria-selected={position === index}
-                onPointerMove={() => setHighlight(position)}
-                onClick={() => choose(position)}
-                className={cn(
-                  "flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm",
-                  position === index && "bg-(--contrast-command-highlight)",
-                )}
-              >
-                <InProgressDot status={thread.status} />
-                {thread.project && (
-                  <ProjectFavicon project={thread.project} className="size-4 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                {thread.key === currentKey && (
-                  <span className="shrink-0 text-xs text-muted-foreground">Current</span>
-                )}
-                <span className="max-w-[35%] shrink-0 truncate text-xs text-muted-foreground">
-                  {thread.project?.title}
-                  {thread.status ? ` · ${ACTIVITY_LABEL[thread.status]}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
         </CommandDialogPopup>
       ) : null}
     </CommandDialog>

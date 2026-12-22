@@ -50,12 +50,12 @@ describe("selectInProgress", () => {
 });
 
 describe("switcherOrder", () => {
-  it("puts the last chat you used first and the current one last", () => {
+  it("puts the current chat first and keeps the rest in place", () => {
     const keys = switcherOrder(
-      [thread("current", null, 0), thread("older", null, 300), thread("previous", null, 100)],
+      [thread("a", null, 0), thread("current", null, 300), thread("b", null, 100)],
       "current",
     ).map((t) => t.key);
-    expect(keys).toEqual(["previous", "older", "current"]);
+    expect(keys).toEqual(["current", "a", "b"]);
   });
 });
 

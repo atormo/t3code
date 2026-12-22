@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { InProgressSwitcher } from "../fork/inprogress/InProgressSwitcher";
+import { InlineCodeCopy } from "../fork/chatview/InlineCodeCopy";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
@@ -517,6 +518,8 @@ export function AppSidebarLayout({
         <RecentThreadSwitcher />
         {/* Fork: ⌘E switches between the chats in progress. */}
         <InProgressSwitcher />
+        {/* Fork: inline code in chat messages copies on click. */}
+        <InlineCodeCopy />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
